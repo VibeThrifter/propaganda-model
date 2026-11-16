@@ -48,7 +48,11 @@ check doet zonder LLM wat de bronchecker met een LLM doet, maar dan precies:
        eigendom/zeggenschap/investering van de meldingsplichtige (bron) naar de uitgevende
        instelling (doel); 5:48 Wft en MAR 19 (alleen bestuur of toezicht bij de instelling zelf)
        → 'bestuurder' tussen persoon (achternaam + voorletters) en instelling (kvk/lei,
-       afm_koppelingen.json of naam + rechtsvorm).
+       afm_koppelingen.json of naam + rechtsvorm);
+     - subsidies van het Rijk (subsidies.py, Rijksfinanciën 'Financiële instrumenten'; de csv is de
+       uitgave): 'financiering' van het ministerie van het begrotingshoofdstuk (zijn oo-id) naar de
+       ontvanger uit het record (dezelfde naam zonder rechtsvorm, of de knoop die koppelingen.json
+       voor het KvK-nummer vastlegt), nooit een persoon.
 
 Klopt alles → 'klopt'; klopt het record of een eindpunt niet → 'klopt-niet' met de reden.
 Ontbreekt de uitgave, dan geen oordeel (wordt gemeld). Het oordeel gaat via
@@ -83,6 +87,7 @@ import oo  # noqa: E402
 import rechtspraak  # noqa: E402
 import ser  # noqa: E402
 import staatscourant  # noqa: E402
+import subsidies  # noqa: E402
 import tk  # noqa: E402
 import tk_inspraak  # noqa: E402
 from common import schoon  # noqa: E402
@@ -93,7 +98,7 @@ API = "http://127.0.0.1:5000"
 ACCOUNT = "registercheck"
 BRONNEN = {"oo": oo, "tk": tk, "ep": ep, "lobby": lobby, "ser": ser, "cbs": cbs, "agenda": agenda, "rechtspraak": rechtspraak,
             "tk_inspraak": tk_inspraak, "staatscourant": staatscourant, "giften": giften,
-            "ep_netwerk": ep_netwerk, "afm": afm}
+            "ep_netwerk": ep_netwerk, "afm": afm, "subsidies": subsidies}
 
 # Een argument waarvan ELKE citatie een registerregel is (alias a = arguments). Gedeeld met
 # scripts/bronchecker.py en scripts/bronzoeker.py: die slaan zulke argumenten over.

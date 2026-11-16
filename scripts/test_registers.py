@@ -33,6 +33,11 @@ overheidsorganisaties:
  16. (2026-10-15) de gemeentelijke indeling (cbs.py, cbs_naar_model.py): zonder het mechanisme
      interbestuurlijk_toezicht niets; daarna 'controle' van de provincie (oo-id) naar de gemeente
      (tooi-code), zonder begin; een gemeente die het model niet kent niet; de registercheck.
+ 17. (2026-11-16) subsidies van het Rijk (subsidies.py, subsidies_naar_model.py): 'financiering' van
+     het ministerie (oo-id) naar een denktank of maatschappelijke organisatie die al in het model
+     staat, met het bedrag per jaar; niet: andere soorten (media), naamgenoten (twee KvK-nummers),
+     alleen coronasteun, onder de drempel, geanonimiseerde ontvangers en andere instrumenten; de
+     registercheck; een tweede run maakt niets dubbel.
 De live database wordt niet aangeraakt.
 
 Gebruik: python3 scripts/test_registers.py   (exit 0 = alles groen)
@@ -862,8 +867,100 @@ def main():
         rconn.close()
         cind2.relaties(cind.bron())
         eis(cind2.tel["relatie bestond"] == 1 and cind2.tel["relatie nieuw"] == 0, f"tweede run: niets dubbel {dict(cind2.tel)}")
+        subsidies_stap(conn, tmp, db, tokens, rest_voor, registercheck)
         conn.close()
     print("\nRegisterpijplijn: alles groen.")
+
+
+SUBSIDIE_KOP = ("Begrotingsjaar;Begrotingshoofdstuk;Begrotingsnaam;RIS/IBOS-nummer;Artikel;Artikelonderdeel;"
+                "Instrument;Detail;Regeling;Ontvanger;Bedrag (x1000);KVKnummer;Rechtsvorm;Plaats")
+
+
+def subsidie_csv() -> str:
+    def rij(jaar, instrument, regeling, ontvanger, bedrag, kvk="", vorm="Stichting", plaats=""):
+        return f"{jaar};III;Testzaken;1;Artikel;Onderdeel;{instrument};{instrument};{regeling};{ontvanger};{bedrag};{kvk};{vorm};{plaats}"
+    sub = "Subsidies (regelingen)"
+    return "\n".join([SUBSIDIE_KOP,
+                      rij(2023, sub, "Regeling Onderzoek", "Stichting Testdenktank", 30, "11111111", plaats="DEN HAAG"),
+                      rij(2024, sub, "Regeling Onderzoek", "Stichting Testdenktank", "20", "11111111", plaats="DEN HAAG"),
+                      rij(2024, sub, "Regeling Hulp", "Testhulp", 100, "22222222"),
+                      rij(2024, "Bijdrage aan medeoverheden", "Bijdrage", "Testhulp", 900, "22222222"),
+                      rij(2024, sub, "Tegemoetkoming Vaste Lasten (TVL)", "Stichting Steunclub", 80, "55555555"),
+                      rij(2024, sub, "Regeling Hulp", "Stichting Testradar", 60, "33333333"),
+                      rij(2024, sub, "Regeling Hulp", "Testradar B.V.", 60, "44444444", "Besloten Vennootschap"),
+                      rij(2024, sub, "Regeling Media", "Testkrant", 70, "66666666"),
+                      rij(2024, sub, "Regeling Hulp", "Kleinclub", 5, "77777777"),
+                      rij(2024, sub, "Regeling Hulp", "Geanonimiseerde ontvanger(s) van Regeling Hulp", 999),
+                      rij(2017, "Bekostiging", "Lumpsum", "Testuniversiteit", 1, "88888888")]) + "\n"
+
+
+def subsidies_stap(conn, tmp, db, tokens, rest_voor, registercheck):
+    print("17. Subsidies van het Rijk (subsidies.py + subsidies_naar_model.py)")
+    import common
+    import subsidies
+    import subsidies_naar_model as snm
+    subsidies.MAP = tmp / "registers" / "subsidies"
+    subsidies.MAP.mkdir(parents=True)
+    subsidies.MIN_RIJEN = 1
+    subsidies.MINISTERIES = {"III": ("Testzaken", "901")}
+    subsidies.koppelingen = lambda: {}
+    pad = subsidies.MAP / "subsidies_2026-01-01.csv"
+    pad.write_text(subsidie_csv(), encoding="utf-8")
+    (subsidies.MAP / "subsidies_2026-01-01.sha256").write_text(common.sha256_bestand(pad) + "\n")
+    sdata = subsidies.lees(pad)
+    denk = [r for r in sdata["records"].values() if r["ontvanger"] == "Stichting Testdenktank"]
+    eis(len(denk) == 1 and denk[0]["regel"] ==
+        "Rijksfinanciën, Financiële instrumenten 2017–2024 · begrotingshoofdstuk III Testzaken · subsidie aan "
+        "Stichting Testdenktank (KvK 11111111, Den Haag) · 2023: € 30.000; 2024: € 20.000 · regelingen: "
+        "Regeling Onderzoek", f"recordregel met KvK, plaats, bedrag per jaar en regeling: {denk}")
+    eis(not any("Geanonimiseerde" in r["ontvanger"] or r["ontvanger"] == "Testuniversiteit"
+                for r in sdata["records"].values()), "geanonimiseerde ontvangers en bekostiging tellen niet")
+    eis(subsidies.zelfde_ontvanger("Stichting Hivos (Humanistisch Instituut voor Ontwikkelings S", "Hivos")
+        and subsidies.zelfde_ontvanger("Vereniging van Nederlandse Gemeenten", "Vereniging van Nederlandse Gemeenten (VNG)")
+        and not subsidies.zelfde_ontvanger("Stichting De Kern", "KERN (Bergen (L))"),
+        "naam zonder rechtsvorm; haakjes alleen weg bij een afkorting")
+    for naam, cat in (("gezagsinstituut", "sourcing"), ("denktank", "sourcing"),
+                      ("maatschappelijke_organisatie", "systeemactor")):
+        conn.execute("INSERT OR IGNORE INTO roles (name, category, description) VALUES (?, ?, 'test')", (naam, cat))
+    rol = {n: i for i, n in conn.execute("SELECT id, name FROM roles")}
+    for mech, doel in ((snm.MECH_DENKTANK, "denktank"), (snm.MECH_NGO, "maatschappelijke_organisatie")):
+        conn.execute("INSERT OR IGNORE INTO mechanisms (name, filter, description, effect, source_role_id, target_role_id) "
+                     "VALUES (?, 'sourcing', 'test', 'test', ?, ?)", (mech, rol["gezagsinstituut"], rol[doel]))
+    for naam, typ, r in (("Ministerie van Testzaken", "overheidsinstelling", "gezagsinstituut"),
+                         ("Testdenktank", "denktank", "denktank"), ("Testhulp", "ngo", "maatschappelijke_organisatie"),
+                         ("Steunclub", "ngo", "maatschappelijke_organisatie"),
+                         ("Testradar", "ngo", "maatschappelijke_organisatie"),
+                         ("Testkrant", "mediaorganisatie", "denktank"), ("Kleinclub", "ngo", "maatschappelijke_organisatie")):
+        conn.execute("INSERT INTO entities (name, type, primary_role_id, status) VALUES (?, ?, ?, 'goedgekeurd')",
+                     (naam, typ, rol[r]))
+    conn.execute("INSERT INTO externe_ids (entity_id, stelsel, waarde) SELECT id, 'oo', '901' FROM entities "
+                 "WHERE name = 'Ministerie van Testzaken'")
+    conn.commit()
+    rconn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    splan = snm.Plan(sdata, rconn, {}).maak()
+    sind = snm.Indiener(splan, rest_voor(tokens["register-import"]))
+    rconn.close()
+    paren = {(r["doel"][1], r["mechanisme"], r["functie"], r["start"], r["eind"]) for r in splan.relaties}
+    ids = {n: i for i, n in conn.execute("SELECT id, name FROM entities")}
+    eis(paren == {(ids["Testdenktank"], snm.MECH_DENKTANK, "Subsidie volgens Rijksfinanciën: 2023 € 30.000; 2024 € 20.000",
+                   "2023", None),
+                  (ids["Testhulp"], snm.MECH_NGO, "Subsidie volgens Rijksfinanciën: 2024 € 100.000", "2024", None)}
+        and all(r["bron"][1] == ids["Ministerie van Testzaken"] for r in splan.relaties),
+        f"twee verbanden ministerie → denktank / maatschappelijke organisatie, begin het eerste jaar: {paren}")
+    eis(splan.tel["overgeslagen: alleen generieke steun (corona)"] == 1
+        and splan.tel["overgeslagen: naamgenoot (meer KvK-nummers onder deze naam)"] == 2
+        and splan.tel["overgeslagen: soort mediaorganisatie"] == 1
+        and splan.tel["paar: onder de drempel (rapport)"] == 1, f"wat niet telt: {dict(splan.tel)}")
+    sind.relaties()
+    eis(sind.tel["relatie nieuw"] == 2 and sind.tel["argument"] == 2 and not any("fout" in k for k in sind.tel),
+        f"subsidies ingediend: {dict(sind.tel)}")
+    stel = registercheck.draai()
+    eis(stel["klopt"] == 2 and stel["klopt-niet"] == 0, f"registercheck subsidies: {stel}")
+    rconn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    splan2 = snm.Plan(sdata, rconn, {}).maak()
+    rconn.close()
+    eis(not splan2.relaties and not splan2.extra_bron and splan2.tel["paar: al geciteerd"] == 2,
+        f"tweede run: niets dubbel {dict(splan2.tel)}")
 
 
 def afkortingen(conn, client, tokens, data, db):
