@@ -14,7 +14,7 @@ in.** Jij leest en noteert precies wat het kanaal beweert.
 
 1. **Lees de items.**
    ```bash
-   python3 scripts/kanalen.py te-lezen --max 8
+   python3 scripts/kanalen.py te-lezen --max 10
    ```
    Elk item heeft een `ITEM <id>`, het kanaal, de datum, de soort tekst (`tekst`, `beschrijving`
    of `transcript` met tijdmarkeringen `[mm:ss]`), de url en de volledige tekst. Is de lijst leeg,
@@ -74,6 +74,13 @@ Geef bij elke partij `soort` (`persoon` of `organisatie`), de rol zoals het kana
   "klokkenluider" zonder naam of functie, een slachtoffer of een willekeurige burger. Zo'n claim
   wordt vastgelegd en niet onderzocht, en die persoon krijgt geen netwerkonderzoek. Twijfel je,
   kies dan `prive`.
+- **Geen `prive`** (eigenaar 2026-12-10: een filosoof met een eigen stichting die een congres
+  organiseert en beleidsmedewerker van een Kamerlid zou worden, viel er zo uit): wie een rol heeft
+  in politiek, media of hun geld, ook achter de schermen. Dus een beleids- of fractiemedewerker,
+  een campagne- of partijmedewerker, de oprichter of bestuurder van een stichting, denktank of
+  beweging, de organisator van een publiek congres, een donateur, sponsor of financier van een
+  partij, beweging of medium, een presentator of vaste gast. Geef dan de categorie van die rol
+  (`politicus`, `bestuurder`, `ondernemer`, `activist`, `journalist`).
 - Niets over familie, gezondheid, geloof, seksualiteit, woonadres of andere privézaken, ook
   niet van publieke personen. Laat zulke claims weg.
 
@@ -110,4 +117,4 @@ Geef bij elke partij `soort` (`persoon` of `organisatie`), de rol zoals het kana
 ```
 
 `status` is `gelezen` (je las het, met of zonder claims) of `overgeslagen` (onleesbaar, leeg,
-geen Nederlandse rol). Hooguit 8 items per ronde. Wat niet in het manifest staat, komt terug.
+geen Nederlandse rol). Hooguit 10 items per ronde. Wat niet in het manifest staat, komt terug.

@@ -36,7 +36,8 @@ HIER = Path(__file__).resolve().parent
 VENV_BIN = HIER / ".venv" / "bin"
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/129.0 Safari/537.36")
-MAX_TEKST = 120_000           # tekens per item (een uur video ≈ 60k)
+MAX_TEKST = 300_000           # tekens per item (een uur video ≈ 60k; 2026-12-10: een live-uitzending
+                              # van Krispijnpunt van 3 u 43 was 202k en werd bij 120k afgekapt)
 KORTE_SAMENVATTING = 1500     # korter → de pagina zelf ophalen
 # deel-, like- en profielknoppen zijn geen bron die het kanaal noemt
 DEELKNOP = re.compile(r"intent/|share|whatsapp|wa\.me/|mailto:|"

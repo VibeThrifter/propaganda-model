@@ -144,13 +144,19 @@ AGENTS = [
     {"naam": "kanalen-sync", "label": "kanalen-sync", "soort": "script",
      "spec": ["scripts/kanalen.py", "sync"], "timeout": 3600,
      "omschrijving": "Kanalen: items ophalen, claims inlezen, doelen klaarzetten, uitkomsten terug",
-     "default": {"eenheid": "dag", "elke": 1, "aan": True}},
+     "default": {"eenheid": "uur", "elke": 4, "aan": True}},
+    # Opgeschaald 2026-12-10 (eigenaar: "schaal maar op"): eens per dag draaide in de praktijk
+    # eens per week (de dagteller viel vaak buiten 08–22) met 8 items per ronde, en er lagen
+    # 1.078 ongelezen items. Nu elke 2 uur, tot 7 rondes per dag van 10 items, op Sonnet +
+    # medium zoals de nieuws-scout: de sync weigert elk citaat dat niet letterlijk in het item
+    # staat, dus het lezen vraagt geen Opus.
     {"naam": "kanalen-lezer", "label": "kanalen-lezer", "soort": "leesagent",
      "spec": ["--geen-token", "--label", "kanalen-lezer",
               "--brief", "missies/kanalen_lezer_brief.md", "--alleen-bij-kanaal-items",
-              "--max-rondes-per-dag", "2", "--actieve-uren", "8-22"], "timeout": 2400,
+              "--max-rondes-per-dag", "7", "--actieve-uren", "8-22"], "timeout": 2400,
+     "model": "sonnet", "effort": "medium",
      "omschrijving": "Kanalen: beweerde verbanden uit posts, artikelen en video's halen",
-     "default": {"eenheid": "dag", "elke": 1, "aan": True}},
+     "default": {"eenheid": "uur", "elke": 2, "aan": True}},
     # Uit: geen onderdeel van de beoordeling (inhoud en meters). Aan te zetten op /beheer.
     {"naam": "monitor", "label": "monitor-agent", "soort": "runner",
      "spec": ["--agent", "monitor-agent", "--label", "monitor-agent",

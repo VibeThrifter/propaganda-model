@@ -71,7 +71,7 @@ PRIORITEIT_CLAIM = 45.0       # onder het nieuws (55–87) en de rectificaties, 
 PRIORITEIT_NETWERK = 42.0
 PRIORITEIT_NETWERK_DIEP = 38.0
 NETWERK_OPNIEUW_DAGEN = 180   # een netwerk opnieuw uitzoeken na een half jaar
-MAX_OPEN_KANAAL = 12          # zoveel kanaal-/netwerkdoelen hooguit tegelijk open
+MAX_OPEN_KANAAL = 20          # zoveel kanaal-/netwerkdoelen hooguit tegelijk open (12 tot 2026-12-10: de lezer leest nu tot 70 items per dag)
 EERSTE_KEER_ITEMS = 3         # een nieuw kanaal: alleen de nieuwste paar, geen achterstand
 SOORTEN_VERBAND = tuple(vocab.LEAD_SOORTEN_VERBAND)
 ROLCATEGORIEEN = ("politicus", "bestuurder", "ambtenaar", "journalist", "woordvoerder",
@@ -256,11 +256,21 @@ def ophalen_alles(conn, *, kanaal: str | None = None, max_items: int = 5, meld=p
     return uit
 
 
+MAX_TEKENS_PER_RONDE = 260_000   # past met de brief ruim in één sessie; het eerste item gaat altijd mee
+
+
 def te_lezen(conn, n: int = 8) -> list[dict]:
-    return [dict(r) for r in conn.execute(
-        "SELECT i.id, i.url, i.titel, i.gepubliceerd, i.tekstsoort, i.tekst, k.naam AS kanaal, "
-        "k.platform FROM items i JOIN kanalen k ON k.id = i.kanaal_id "
-        "WHERE i.status = 'nieuw' ORDER BY i.gepubliceerd DESC, i.id LIMIT ?", (n,))]
+    uit, totaal = [], 0
+    for r in conn.execute(
+            "SELECT i.id, i.url, i.titel, i.gepubliceerd, i.tekstsoort, i.tekst, k.naam AS kanaal, "
+            "k.platform FROM items i JOIN kanalen k ON k.id = i.kanaal_id "
+            "WHERE i.status = 'nieuw' ORDER BY i.gepubliceerd DESC, i.id LIMIT ?", (n,)):
+        lengte = len(r["tekst"] or "")
+        if uit and totaal + lengte > MAX_TEKENS_PER_RONDE:
+            break   # een lange uitzending vult de ronde; de rest komt de volgende ronde
+        uit.append(dict(r))
+        totaal += lengte
+    return uit
 
 
 # ---------------------------------------------------------------- inlezen (manifest van de lezer)
